@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe_T</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#f0f9ff;--card:#fff;--ink:#0c2d48;--line:#cdeaf3;--blue:#2563eb;--teal:#0891b2}
+.night{color-scheme:dark;--bg:#071a2b;--card:#0f2940;--ink:#e6faff;--line:#1d4560;--blue:#3b82f6;--teal:#22d3ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:430px;margin:auto;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#2563eb,#0891b2)}h1{margin:0}nav{display:flex;gap:6px}nav button{font-size:13px;padding:10px 4px}nav [aria-pressed=true]{background:#0e7490;color:#fff}progress{width:100%;accent-color:var(--teal)}li{margin:6px 0}h2{font-size:18px}
+button,input,select,a.btn{display:block;width:100%;font:inherit;padding:12px;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:center;text-decoration:none}
+.main,a.btn{background:linear-gradient(135deg,#2563eb,#0891b2);box-shadow:0 6px 16px #0891b240;color:#fff;border:0}
+#mode,#avatar{width:auto;margin:0}#avatar{border-radius:50%;width:46px;font-weight:700}.hero{margin-top:12px;padding:24px 18px;border-radius:22px;color:#fff;background:linear-gradient(160deg,#1d4ed8,#0891b2)}.hero h2{font-size:28px;line-height:1.15;margin:0}nav button{padding:10px 2px}
+#m{height:320px;border-radius:16px;margin-top:10px;z-index:0}
+.night .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
+.caution{background:#fdf0d5;color:#4a3200}
+#sos{background:#b4434f;color:#fff;border:0;height:56px}
+[hidden]{display:none!important}
+.key{display:flex;justify-content:space-between;font-size:12px;margin:8px 4px}.key i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.note,button,input,select{box-shadow:0 2px 10px #0c2d4812}.note{border:0;border-radius:16px}#sos{background:#dc2626}
+#sos{position:fixed;right:max(16px,calc(50% - 200px));bottom:18px;width:66px;height:66px;border-radius:50%;margin:0;padding:0;font-weight:800;font-size:18px;z-index:1000;box-shadow:0 6px 20px #dc262680}main{padding-bottom:100px}
+#modal{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:22px;background:#071a2b80;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pop{width:100%;max-width:340px;background:var(--card);border-radius:26px;padding:24px;text-align:center;border-top:6px solid #dc2626;animation:in .25s ease-out}#pi{font-size:52px}.pop h2{margin:6px 0;font-size:22px}@keyframes in{from{transform:scale(.85);opacity:0}}@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+.key button{width:auto;margin:0;padding:8px 10px;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Safe_T</h1><div style="font-size:13px;opacity:.95">T for Travel. T for Together.</div></div><div style="display:flex;gap:8px"><button id="mode"></button><button id="avatar" data-t="me" aria-label="Your profile">👤</button></div></header>
+<nav><button data-t="welcome" aria-pressed="true">Home</button><button data-t="home">Trip</button><button data-t="people">Contacts</button><button data-t="safety">Safety</button><button data-t="dash">Dashboard</button></nav>
+<div id="welcome">
+<div class="hero"><h2>Know the road<br>before you ride.</h2><p>Safe_T helps you choose a safer route, keeps you alert on the way and gets help messages ready fast.</p><button id="go">Plan a trip</button></div>
+<div class="note">🗺️ <b>Safer routes</b><br>Compare routes and safety scores before you leave.</div>
+<div class="note">⚠️ <b>Smart cautions</b><br>Get warned in risk zones and checked on if you stray.</div>
+<div class="note">🆘 <b>Quick help</b><br>Prepare a message with your location in one tap.</div>
+</div>
+<div id="me" hidden><h2>Your profile</h2><div class="note" id="hi">Add your name to set up your profile.</div><input id="name" placeholder="Your name" aria-label="Your name"><button class="main" id="save">Save profile</button></div>
+<div id="home" hidden>
+<div id="m"></div>
+<div class="key"><button data-k="#dc2626"><i style="background:#dc2626"></i>Robbery risk</button><button data-k="#2563eb"><i style="background:#2563eb"></i>Safer route</button><button data-k="spots"><i style="background:#f59e0b"></i>Reported spot</button></div>
+<section id="plan">
+ <button id="locate">📍 Use my location</button>
+ <div class="note" id="score">Tap the map to choose where you’re going.</div>
+ <select id="way" aria-label="Route"><option value="safe">Safer route</option><option value="short">Shortest route</option></select>
+ <button class="main" id="start">Start trip</button>
+</section>
+<section id="trip" hidden>
+ <progress id="bar" max="1" value="0" aria-label="Trip progress"></progress>
+ <div class="note" id="info"></div>
+ <button id="wrong">Simulate wrong turn</button>
+ <button id="end">End trip</button>
+</section>
+</div>
+<div id="people" hidden><h2>Trusted contacts</h2><ul id="list"><li>Mum</li></ul><input id="who" placeholder="Add a first name" aria-label="Contact name"><button class="main" id="add">Add contact</button></div>
+<div id="safety" hidden><h2>Trip settings</h2>
+<select id="ride" aria-label="Ride type"><option>Boda</option><option>Taxi</option><option>Walking</option></select>
+<input id="plate" placeholder="Number plate" aria-label="Number plate">
+<label class="note" style="display:block"><input type="checkbox" id="gps" style="display:inline;width:auto"> Follow my real GPS (off = simulation)</label>
+<h2>Quick tools</h2>
+<a class="btn" id="share" target="_blank" rel="noopener">Share my location on WhatsApp</a>
+<button id="call">Fake call me</button>
+<div class="note" id="ring" hidden>📞 “Mum” is calling </div>
+<h2>Help nearby</h2><div class="note">👮 Police post<br>🏥 Clinic<br>They are pinned on your map.</div>
+<h2>Report an unsafe spot</h2>
+<select id="why" aria-label="Problem"><option>Poor lighting</option><option>Few people around</option><option>No public transport</option><option>Harassment concern</option></select>
+<button id="report">Mark it on the map</button>
+</div>
+<div id="dash" hidden><h2>Your dashboard</h2><div class="note" id="stats">Trips completed: 0. Reports: 0.</div><ul id="history"></ul>
+<button class="main" id="join">Join Safe_T</button>
+<p><small>In an emergency, contact emergency services directly.</small></p>
+</div>
+<button id="sos" aria-label="SOS: send help message">SOS</button>
+</main>
+<div id="modal" role="alertdialog" aria-modal="true" aria-labelledby="pt" hidden><div class="pop"><div id="pi"></div><h2 id="pt"></h2><p id="px"></p><div id="pb"></div></div></div>
+<script>
+const JOIN_URL="";
+const $=id=>document.getElementById(id);
+const map=L.map('m').setView([0.3136,32.5811],14);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
+let here=L.latLng(0.3136,32.5811),dest,paths={},pts=[],line,alt,zone,i=0,timer,watch,quiet=0,trips=0,reports=0,night;
+const me=L.circleMarker(here,{radius:9,color:'#fff',fillColor:'#2563eb',fillOpacity:1}).addTo(map);
+const pin=L.circleMarker(here,{radius:9,color:'#fff',fillColor:'#1d2939',fillOpacity:1});
+function share(){$('share').href='https://wa.me/?text='+encodeURIComponent('Safe_T: here is my location https://maps.google.com/?q='+here.lat+','+here.lng)}
+function move(p){here=L.latLng(p);me.setLatLng(here);share()}
+function theme(n){night=n;document.documentElement.classList.toggle('night',n);$('mode').textContent=n?'🌙 Night':'☀️ Day'}
+function dense(c){const o=[];c.slice(1).forEach((b,k)=>{const a=c[k],n=Math.ceil(map.distance(a,b)/10)||1;for(let j=0;j<n;j++)o.push(L.latLng(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n))});o.push(L.latLng(c.at(-1)));return o}
+async function road(list){
+ try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+list.map(p=>p.lng+','+p.lat).join(';')+'?overview=full&geometries=geojson');
+  return (await r.json()).routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}
+ catch(e){return list.map(p=>[p.lat,p.lng])}
+}
+function draw(){
+ if(!paths.short)return;
+ pts=dense(paths[$('way').value]);
+ line?.remove();alt?.remove();
+ const hit=c=>c.some(p=>map.distance(p,zone.getLatLng())<zone.getRadius()),other=dense(paths[$('way').value==='safe'?'short':'safe']);
+ alt=L.polyline(other,{color:hit(other)?'#dc2626':'#2563eb',weight:4,opacity:.35,interactive:false}).addTo(map);
+ line=L.polyline(pts,{color:hit(pts)?'#dc2626':'#2563eb',weight:6,interactive:false}).addTo(map);
+ const risk=pts.some(p=>map.distance(p,zone.getLatLng())<zone.getRadius());
+ $('score').textContent=(risk?'⚠ Safety 2/5: high robbery risk. ':'✅ Safety 4/5: avoids the robbery area. ')+(line.getLatLngs().reduce((s,p,k,a)=>k?s+map.distance(a[k-1],p):0,0)/1000).toFixed(1)+' km';
+}
+map.on('click',async e=>{
+ if(!$('trip').hidden)return;
+ dest=e.latlng;pin.setLatLng(dest).addTo(map);$('score').textContent='Finding routes…';
+ const a=here,b=dest,via=L.latLng((a.lat+b.lat)/2+(b.lng-a.lng)*.25,(a.lng+b.lng)/2-(b.lat-a.lat)*.25);
+ paths.short=await road([a,b]);paths.safe=await road([a,via,b]);
+ const s=dense(paths.short);zone?.remove();
+ zone=L.circle(s[Math.floor(s.length/2)],{radius:Math.min(150,map.distance(a,b)/8),color:'#dc2626',fillOpacity:.15}).addTo(map).bindTooltip('High robbery risk');
+ draw();
+});
+const risky=()=>pts.some(p=>map.distance(p,zone.getLatLng())<zone.getRadius());
+let warned=false;
+const close=()=>$('modal').hidden=true;
+function pop(icon,title,text,btns){
+ $('pi').textContent=icon;$('pt').textContent=title;$('px').textContent=text;
+ $('pb').replaceChildren(...btns.map(([label,fn],k)=>Object.assign(document.createElement('button'),{textContent:label,className:k?'':'main',onclick:()=>{close();fn&&fn()}})));
+ $('modal').hidden=false;$('pb').firstChild.focus();
+}
+const resume=()=>{if(!$('gps').checked&&!$('trip').hidden)run()};
+function check(){
+ if(!$('modal').hidden)return;
+ const left=Math.round(map.distance(here,dest));$('info').textContent=left+' m to go';$('bar').value=i/(pts.length-1||1);
+ if(left<40){stop();trips++;count();$('history').prepend(Object.assign(document.createElement('li'),{textContent:$('ride').value+' trip '+$('plate').value+' arrived at '+new Date().toLocaleTimeString()}));
+  pop('🎉','You’ve arrived','Safe and sound. This trip is now in your dashboard.',[['Done',()=>$('end').click()]]);return}
+ if(!warned&&map.distance(here,zone.getLatLng())<zone.getRadius()){warned=true;clearInterval(timer);
+  pop('🚨','High robbery risk area','Keep your phone hidden, stay alert and avoid stopping.',[['I’m alert, continue',resume],['Send SOS',()=>{$('sos').click();resume()}]]);return}
+ if(Date.now()>quiet&&Math.min(...pts.map(p=>map.distance(here,p)))>80){clearInterval(timer);
+  pop('🧭','Are you OK?','You’ve left your planned route.',[['I’m OK',()=>{quiet=Date.now()+60000;if(!$('gps').checked)move(pts[i]);resume()}],['Send SOS',()=>$('sos').click()]])}
+}
+function run(){const step=Math.ceil(pts.length/300);clearInterval(timer);timer=setInterval(()=>{i=Math.min(pts.length-1,i+step);move(pts[i]);check()},100)}
+function stop(){clearInterval(timer);if(watch!==undefined)navigator.geolocation.clearWatch(watch);watch=undefined}
+const count=()=>$('stats').textContent='Trips completed: '+trips+'. Reports: '+reports+'.';
+const begin=()=>{
+ $('plan').hidden=true;$('trip').hidden=false;warned=false;i=0;quiet=0;$('wrong').hidden=$('gps').checked;
+ if($('gps').checked)watch=navigator.geolocation.watchPosition(p=>{move([p.coords.latitude,p.coords.longitude]);check()},()=>$('info').textContent='Location unavailable. Check permission.',{enableHighAccuracy:true});
+ else{move(pts[0]);run()}
+};
+$('start').onclick=()=>{
+ if(!line){$('score').textContent='Tap the map to choose a destination first.';return}
+ if(!risky())return begin();
+ const safer=$('way').value==='short';
+ pop('⚠️','Unsafe route ahead','This route passes a high robbery risk area.',safer?[['Take the safer route',()=>{$('way').value='safe';draw()}],['Go anyway',begin]]:[['Go back'],['Go anyway',begin]]);
+};
+$('end').onclick=()=>{close();stop();$('plan').hidden=false;$('trip').hidden=true};
+$('wrong').onclick=()=>{clearInterval(timer);move([here.lat+.002,here.lng+.002]);check()};
+$('locate').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{move([p.coords.latitude,p.coords.longitude]);map.setView(here,15);line?.remove();alt?.remove();zone?.remove();line=null;paths={};$('score').textContent='Now tap your destination.'},()=>$('score').textContent='Location unavailable. Check permission.');
+$('way').onchange=draw;
+$('sos').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('HELP. I need assistance. My location: https://maps.google.com/?q='+here.lat+','+here.lng),'_blank','noopener');
+$('report').onclick=()=>{L.circleMarker(here,{radius:7,color:'#f59e0b'}).addTo(spots).bindTooltip($('why').value);reports++;count()};
+$('call').onclick=()=>$('ring').hidden=!$('ring').hidden;
+$('mode').onclick=()=>theme(!night);
+$('join').onclick=()=>JOIN_URL?window.open(JOIN_URL,'_blank','noopener'):alert('The sign-up form isn’t connected yet.');
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>{x.setAttribute('aria-pressed',x===b);$(x.dataset.t).hidden=x!==b});map.invalidateSize()});
+$('add').onclick=()=>{const n=$('who').value.trim();if(n){$('list').append(Object.assign(document.createElement('li'),{textContent:n}));$('who').value=''}};
+[['👮 Police post',.004,.003],['🏥 Clinic',-.003,-.004]].forEach(x=>L.marker([here.lat+x[1],here.lng+x[2]],{icon:L.divIcon({html:x[0].split(' ')[0],className:'',iconSize:[22,22]})}).addTo(map).bindTooltip(x[0]));
+$('go').onclick=()=>document.querySelector('nav [data-t=home]').click();
+function profile(n){if(!n)return;$('avatar').textContent=n[0].toUpperCase();$('hi').textContent='Hello, '+n+'.';$('name').value=n}
+$('save').onclick=()=>{const n=$('name').value.trim();if(!n)return;try{localStorage.setItem('safet_name',n)}catch(e){}profile(n)};
+try{profile(localStorage.getItem('safet_name'))}catch(e){}
+const spots=L.featureGroup().addTo(map);
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
+ const k=b.dataset.k;
+ if(k==='spots'){if(spots.getLayers().length){map.fitBounds(spots.getBounds(),{maxZoom:16});spots.getLayers().at(-1).openTooltip()}else pop('📍','No reports yet','Report a spot from the Safety tab.',[['OK']]);return}
+ if(!line)return pop('🗺️','Choose a destination','Tap the map first, then use the key to see routes.',[['OK']]);
+ draw();
+ const all=[line,alt],match=all.filter(l=>l.options.color===k);
+ if(!match.length)return pop('🗺️','None on this trip','Neither route is marked with this colour.',[['OK']]);
+ all.forEach(l=>l.setStyle(match.includes(l)?{opacity:1,weight:9}:{opacity:.1}));
+ map.fitBounds(L.featureGroup(match).getBounds(),{padding:[30,30]});
+ if(k==='#dc2626')zone.openTooltip();
+});
+const h=new Date().getHours();theme(h>=19||h<7);share();
+</script>
+</body>
+</html>
